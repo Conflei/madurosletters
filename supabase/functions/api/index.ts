@@ -1,7 +1,7 @@
 // Public API for the game. Routes (relative to /functions/v1/api):
 //   POST /letters        { body, deviceId, elapsedMs, website }  → { ok, id? }
 //   POST /votes          { letterId, deviceId, value: 1 | -1 | 0 } → { ok }
-//   GET  /letters/top    → { letters: [{ id, body, score, upvotes, downvotes }] }
+//   GET  /letters/top?period=all|week → { letters: [{ id, body, score, upvotes, downvotes }] }  (all-time by default)
 //   GET  /stats          → { received }  (every letter written, minus the ones rejected)
 //   GET  /letters/feed?exclude=id,id → { letters: [{ id, body }] }  (mixed floor batch)
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -172,8 +172,12 @@ async function castVote(req: Request): Promise<Response> {
   return json(req, 200, { ok: true });
 }
 
+const RANKINGS = { all: 'top_letters_all', week: 'top_letters_week' } as const;
+
 async function topLetters(req: Request): Promise<Response> {
-  const { data, error } = await supabase.rpc('top_letters_day', { max_results: 10 });
+  const period = new URL(req.url).searchParams.get('period');
+  const fn = period === 'week' ? RANKINGS.week : RANKINGS.all;
+  const { data, error } = await supabase.rpc(fn, { max_results: 10 });
   if (error) throw error;
   return json(req, 200, { letters: data ?? [] });
 }

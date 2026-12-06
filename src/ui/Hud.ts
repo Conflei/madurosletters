@@ -1,5 +1,5 @@
 import { CUSTODY_START, FACILITY, FACILITY_LOCATION, INMATE_FULL_NAME, INMATE_NAME, INMATE_NUMBER, TIME_ZONE, VERSION } from '../config';
-import { ApiError, myVote, receivedCount, submitLetter, topLetters, vote, type TopLetter, type VoteValue } from '../api';
+import { ApiError, myVote, receivedCount, submitLetter, topLetters, vote, type RankingPeriod, type TopLetter, type VoteValue } from '../api';
 import type { Bounds } from '../engine/iso';
 import type { FloorLetter } from '../game/FloorLetters';
 import { avatarFrame } from '../game/avatar';
@@ -21,6 +21,19 @@ export interface NameTag {
 type ReadableLetter = Pick<FloorLetter, 'id' | 'text' | 'from'>;
 
 const LETTER_MIN = 5;
+
+const RANKING_COPY: Record<RankingPeriod, { intro: string; empty: string; place: string }> = {
+  all: {
+    intro: 'Las cartas más votadas de todos los tiempos.',
+    empty: 'Todavía no hay cartas votadas.',
+    place: 'de todos los tiempos',
+  },
+  week: {
+    intro: 'Las cartas más votadas de esta semana.',
+    empty: 'Todavía no hay cartas votadas esta semana.',
+    place: 'de la semana',
+  },
+};
 const RECEIVED_REFRESH_MS = 60_000;
 const BUBBLE_STEP = 28;
 /** Space between the name tag and the newest bubble, room for its tail. */
@@ -104,6 +117,9 @@ export class Hud {
   /** The read window was opened from the ranking, so its main button goes back there. */
   private readFromRanking = false;
   private ranked: TopLetter[] = [];
+  private rankPeriod: RankingPeriod = 'all';
+  /** Bumped on every ranking load so a slow response for the other tab is ignored. */
+  private rankRequest = 0;
   private voteBtns: HTMLButtonElement[] = [];
   private readWin: HTMLElement;
   private infoWin: HTMLElement;
@@ -228,7 +244,11 @@ export class Hud {
           <button type="button" class="close-btn" data-close aria-label="Cerrar">×</button>
         </header>
         <div class="window-body">
-          <p class="ranking-intro">Estas son las cartas más votadas de hoy.</p>
+          <div class="tabs" role="tablist" data-ranking-tabs>
+            <button type="button" class="tab" role="tab" data-period="all">Todos los tiempos</button>
+            <button type="button" class="tab" role="tab" data-period="week">Esta semana</button>
+          </div>
+          <p class="ranking-intro" data-ranking-intro></p>
           <ol class="ranking" data-ranking-list></ol>
         </div>
       </section>
@@ -281,8 +301,12 @@ export class Hud {
       this.updateSendButton();
     });
     query(this.readWin, '[data-read-done]').addEventListener('click', () => {
-      if (this.readFromRanking) this.openRanking();
+      if (this.readFromRanking) this.openRanking(this.rankPeriod);
       else this.closeWindow(this.readWin);
+    });
+    query(this.rankWin, '[data-ranking-tabs]').addEventListener('click', (e) => {
+      const tab = (e.target as HTMLElement).closest<HTMLElement>('[data-period]');
+      if (tab) this.openRanking(tab.dataset.period as RankingPeriod);
     });
     query(this.rankWin, '[data-ranking-list]').addEventListener('click', (e) => {
       const item = (e.target as HTMLElement).closest<HTMLElement>('[data-rank]');
@@ -313,11 +337,11 @@ export class Hud {
     this.showLetter(letter, `Ánimo −${moodCost}`, false);
   }
 
-  /** A letter from the daily ranking, read in full. Costs no Ánimo: it isn't picked up from the floor. */
+  /** A letter from the ranking, read in full. Costs no Ánimo: it isn't picked up from the floor. */
   private openRanked(index: number): void {
     const l = this.ranked[index];
     if (!l) return;
-    this.showLetter({ id: l.id, text: l.body, from: 'Remitente desconocido' }, `#${index + 1} de hoy`, true);
+    this.showLetter({ id: l.id, text: l.body, from: 'Remitente desconocido' }, `#${index + 1} ${RANKING_COPY[this.rankPeriod].place}`, true);
   }
 
   private showLetter(letter: ReadableLetter, note: string, fromRanking: boolean): void {
@@ -337,12 +361,22 @@ export class Hud {
     this.showWindow(this.infoWin);
   }
 
-  openRanking(): void {
+  /** Opens on the all-time tab from the podium sign; "Volver" from a letter keeps the current tab. */
+  openRanking(period: RankingPeriod = 'all'): void {
+    this.rankPeriod = period;
+    const copy = RANKING_COPY[period];
+    for (const tab of this.rankWin.querySelectorAll<HTMLElement>('[data-period]')) {
+      tab.setAttribute('aria-selected', String(tab.dataset.period === period));
+    }
+    query(this.rankWin, '[data-ranking-intro]').textContent = copy.intro;
     const list = query(this.rankWin, '[data-ranking-list]');
     list.innerHTML = '<li class="ranking-empty">Cargando…</li>';
+    this.ranked = [];
     this.showWindow(this.rankWin);
-    topLetters()
+    const request = ++this.rankRequest;
+    topLetters(period)
       .then((letters) => {
+        if (request !== this.rankRequest) return;
         this.ranked = letters;
         list.innerHTML = letters.length
           ? letters
@@ -351,9 +385,10 @@ export class Hud {
                   `<li><button type="button" class="ranking-item" data-rank="${i}" aria-label="Leer la carta ${i + 1}"><span class="medal medal-${Math.min(i + 1, 4)}">${i + 1}</span><p>${escapeHtml(l.body)}</p><b class="score">▲ ${l.score}</b></button></li>`,
               )
               .join('')
-          : '<li class="ranking-empty">Todavía no hay cartas votadas hoy.</li>';
+          : `<li class="ranking-empty">${copy.empty}</li>`;
       })
       .catch((err) => {
+        if (request !== this.rankRequest) return;
         list.innerHTML = `<li class="ranking-empty">${escapeHtml(err instanceof ApiError ? err.message : 'No se pudo cargar el ranking.')}</li>`;
       });
   }

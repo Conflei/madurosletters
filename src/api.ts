@@ -56,8 +56,11 @@ export async function submitLetter(draft: LetterDraft): Promise<void> {
   await request('POST', '/letters', { ...draft, deviceId: deviceId() });
 }
 
-export async function topLetters(): Promise<TopLetter[]> {
-  return (await request<{ letters: TopLetter[] }>('GET', '/letters/top')).letters;
+export type RankingPeriod = 'all' | 'week';
+
+/** Top 10 by score: across all time, or counting only votes from the last 7 days. */
+export async function topLetters(period: RankingPeriod): Promise<TopLetter[]> {
+  return (await request<{ letters: TopLetter[] }>('GET', `/letters/top?period=${period}`)).letters;
 }
 
 /** How many letters have been written to Maduro, not counting rejected ones. */

@@ -32,7 +32,7 @@ const LLMS = `# Las cartas de Maduro
 - El jugador ve a Maduro en su celda, puede tocarlo y usar la cama, el lavabo, el banco y el inodoro.
 - Con el botón «Escribir» redacta una carta de hasta 280 caracteres.
 - Cada carta se revisa a mano antes de publicarse. Las cartas aprobadas aparecen en el suelo de la celda, donde otros jugadores pueden leerlas y votarlas a favor o en contra.
-- El cartel del podio muestra las cartas más votadas del día.
+- El cartel del podio muestra las cartas más votadas de todos los tiempos y de la semana.
 - Las cartas se imprimen y se envían físicamente a la prisión por el creador del juego.
 `;
 

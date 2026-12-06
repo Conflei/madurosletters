@@ -876,3 +876,28 @@ a.btn {
   background: rgba(40, 80, 120, 0.45);
   text-shadow: 0 0 4px rgba(150, 210, 255, 0.8);
 }
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid #b6ab8c;
+}
+
+.tab {
+  appearance: none;
+  padding: 5px 10px 6px;
+  margin-bottom: -1px;
+  border: 1px solid #b6ab8c;
+  border-radius: 5px 5px 0 0;
+  background: #d9d2bd;
+  color: #5a5040;
+  font: 700 12px Ubuntu, sans-serif;
+  cursor: pointer;
+}
+
+.tab[aria-selected='true'] {
+  border-bottom-color: #fdf8e6;
+  background: #fdf8e6;
+  color: #2b2620;
+}
